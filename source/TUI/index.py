@@ -20,6 +20,7 @@ from ..module import (
 )
 from ..translation import _
 from .monitor import Monitor
+from .widgets import MultiLinkInput
 
 __all__ = ["Index"]
 
@@ -59,7 +60,7 @@ class Index(Screen):
                 Text(_("请输入小红书图文/视频作品链接"), style=PROMPT),
                 classes="prompt",
             ),
-            Input(placeholder=_("多个链接之间使用空格分隔")),
+            MultiLinkInput(placeholder=_("多个链接之间使用空格或换行分隔")),
             HorizontalScroll(
                 Button(_("下载作品文件"), id="deal"),
                 Button(_("读取剪贴板"), id="paste"),
@@ -75,7 +76,7 @@ class Index(Screen):
 
     def on_mount(self) -> None:
         self.title = PROJECT
-        self.url = self.query_one(Input)
+        self.url = self.query_one(MultiLinkInput)
         self.tip = self.query_one(RichLog)
         self.xhs.print.func = self.tip
         self.tip.write(
@@ -98,36 +99,44 @@ class Index(Screen):
                 scroll_end=True,
             )
 
+    @on(Input.Submitted)
+    async def deal_input(self):
+        await self.deal_button()
+
     @on(Button.Pressed, "#reset")
     def reset_button(self):
-        self.query_one(Input).value = ""
+        self.url.value = ""
 
     @on(Button.Pressed, "#paste")
     def paste_button(self):
-        self.query_one(Input).value = paste()
+        content = paste()
+        if content:
+            self.url.value = " ".join(content.split())
 
     @work(exclusive=True)
     async def deal(self):
         await self.app.push_screen("loading")
-        # 按空格或换行切分多个链接
-        urls = self.url.value.split()
-        success = False
-        for u in urls:
-            if any(await self.xhs.extract(u, True, log=self.tip, data=False)):
-                success = True
-        if success:
-            self.url.value = ""
-        else:
+        try:
+            if any(await self.xhs.extract(self.url.value, True)):
+                self.url.value = ""
+            else:
+                self.tip.write(
+                    Text(_("下载小红书作品文件失败"), style=ERROR),
+                    animate=True,
+                    scroll_end=True,
+                )
+        except Exception as e:
             self.tip.write(
-                Text(_("下载小红书作品文件失败"), style=ERROR),
+                Text(_("下载小红书作品文件失败: {0}").format(e), style=ERROR),
                 animate=True,
                 scroll_end=True,
             )
-        self.tip.write(
-            Text(">" * 50, style=GENERAL),
-            scroll_end=True,
-        )
-        await self.app.action_back()
+        finally:
+            self.tip.write(
+                Text(">" * 50, style=GENERAL),
+                scroll_end=True,
+            )
+            await self.app.action_back()
 
     async def action_quit(self) -> None:
         await self.app.action_quit()

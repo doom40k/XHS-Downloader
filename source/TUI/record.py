@@ -6,6 +6,7 @@ from textual.widgets import Button, Input, Label
 
 from ..application import XHS
 from ..translation import _
+from .widgets import MultiLinkInput
 
 __all__ = ["Record"]
 
@@ -21,7 +22,7 @@ class Record(ModalScreen):
     def compose(self) -> ComposeResult:
         yield Grid(
             Label(_("请输入待删除的小红书作品链接或作品 ID"), classes="prompt"),
-            Input(
+            MultiLinkInput(
                 placeholder=_(
                     "支持输入作品 ID 或包含作品 ID 的作品链接，多个链接或 ID 之间使用空格分隔"
                 ),
@@ -47,9 +48,13 @@ class Record(ModalScreen):
 
     @on(Button.Pressed, "#enter")
     async def save_settings(self):
-        text = self.query_one(Input)
+        text = self.query_one(MultiLinkInput)
         await self.delete(text.value)
         text.value = ""
+
+    @on(Input.Submitted)
+    async def submit_settings(self):
+        await self.save_settings()
 
     @on(Button.Pressed, "#close")
     def reset(self):
