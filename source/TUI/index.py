@@ -109,13 +109,13 @@ class Index(Screen):
     @work(exclusive=True)
     async def deal(self):
         await self.app.push_screen("loading")
-        if any(
-            await self.xhs.extract(
-                self.url.value,
-                True,
-                check_record=True,
-            )
-        ):
+        # 按空格或换行切分多个链接
+        urls = self.url.value.split()
+        success = False
+        for u in urls:
+            if any(await self.xhs.extract(u, True, log=self.tip, data=False)):
+                success = True
+        if success:
             self.url.value = ""
         else:
             self.tip.write(
